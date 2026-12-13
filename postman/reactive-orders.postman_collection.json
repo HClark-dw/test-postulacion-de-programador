@@ -1,0 +1,275 @@
+{
+  "info": {
+    "name": "Reactive Order & Inventory Platform",
+    "_postman_id": "9f8e7d6c-5b4a-3c2d-1e0f-1234567890ab",
+    "description": "End-to-end Postman collection for api-gateway, order-service, inventory-service, and Keycloak OAuth2/OIDC.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway_url", "value": "http://localhost:8080" },
+    { "key": "keycloak_url", "value": "http://localhost:8180" },
+    { "key": "access_token", "value": "" },
+    { "key": "order_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0. Auth - Get JWT Token (Keycloak)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('access_token', data.access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "password", "type": "text" },
+            { "key": "client_id", "value": "orders-client", "type": "text" },
+            { "key": "client_secret", "value": "orders-secret", "type": "text" },
+            { "key": "username", "value": "demo-user", "type": "text" },
+            { "key": "password", "value": "demo123", "type": "text" }
+          ]
+        },
+        "url": {
+          "raw": "{{keycloak_url}}/realms/orders-realm/protocol/openid-connect/token",
+          "host": ["{{keycloak_url}}"],
+          "path": ["realms", "orders-realm", "protocol", "openid-connect", "token"]
+        }
+      }
+    },
+    {
+      "name": "1. Inventory - List All",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "X-Trace-Id", "value": "pm-trace-inv-list" }
+        ],
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/inventory",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "inventory"]
+        }
+      }
+    },
+    {
+      "name": "2. Inventory - Get SKU",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "X-Trace-Id", "value": "pm-trace-inv-sku" }
+        ],
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/inventory/SKU-LAPTOP-01",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "inventory", "SKU-LAPTOP-01"]
+        }
+      }
+    },
+    {
+      "name": "3. Inventory - Check Availability",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Trace-Id", "value": "pm-trace-inv-check" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    { \"sku\": \"SKU-LAPTOP-01\", \"quantity\": 2 },\n    { \"sku\": \"SKU-MOUSE-02\", \"quantity\": 1 }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/inventory/availability",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "inventory", "availability"]
+        }
+      }
+    },
+    {
+      "name": "4. Orders - Create Order (201 CONFIRMED)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('order_id', data.orderId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Trace-Id", "value": "pm-trace-create-ok" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"cust-1001\",\n  \"items\": [\n    { \"sku\": \"SKU-LAPTOP-01\", \"quantity\": 1 },\n    { \"sku\": \"SKU-MOUSE-02\", \"quantity\": 2 }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/orders",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "orders"]
+        }
+      }
+    },
+    {
+      "name": "5. Orders - Get Order by ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "X-Trace-Id", "value": "pm-trace-get-order" }
+        ],
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/orders/{{order_id}}",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "orders", "{{order_id}}"]
+        }
+      }
+    },
+    {
+      "name": "6. Orders - Get Order History",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "X-Trace-Id", "value": "pm-trace-get-history" }
+        ],
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/orders/{{order_id}}/history",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "orders", "{{order_id}}", "history"]
+        }
+      }
+    },
+    {
+      "name": "7. Orders - Cancel Order (200 CANCELLED)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Trace-Id", "value": "pm-trace-cancel-ok" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Customer requested cancellation\"\n}"
+        },
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/orders/{{order_id}}/cancel",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "orders", "{{order_id}}", "cancel"]
+        }
+      }
+    },
+    {
+      "name": "8. Error - Duplicate Cancellation (409 ORDER_ALREADY_CANCELLED)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Trace-Id", "value": "pm-trace-cancel-dup" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Duplicate cancel attempt\"\n}"
+        },
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/orders/{{order_id}}/cancel",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "orders", "{{order_id}}", "cancel"]
+        }
+      }
+    },
+    {
+      "name": "9. Error - Insufficient Stock (409 STOCK_INSUFFICIENT, saved FAILED)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Trace-Id", "value": "pm-trace-stock-409" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"cust-2002\",\n  \"items\": [\n    { \"sku\": \"SKU-OUT-OF-STOCK\", \"quantity\": 1 }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/orders",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "orders"]
+        }
+      }
+    },
+    {
+      "name": "10. Error - Invalid Payload (400 VALIDATION_ERROR)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Trace-Id", "value": "pm-trace-400" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"\",\n  \"items\": []\n}"
+        },
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/orders",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "orders"]
+        }
+      }
+    },
+    {
+      "name": "11. Error - Order Not Found (404 ORDER_NOT_FOUND)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" },
+          { "key": "X-Trace-Id", "value": "pm-trace-404" }
+        ],
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/orders/00000000-0000-0000-0000-000000000000",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "orders", "00000000-0000-0000-0000-000000000000"]
+        }
+      }
+    },
+    {
+      "name": "12. Error - Missing Token (401 UNAUTHORIZED)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-Trace-Id", "value": "pm-trace-401" }
+        ],
+        "url": {
+          "raw": "{{gateway_url}}/api/v1/orders/123",
+          "host": ["{{gateway_url}}"],
+          "path": ["api", "v1", "orders", "123"]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:9999/realms/orders-realm/protocol/openid-connect/certs
+  cloud:
+    gateway:
+      routes:
+        - id: order-service-route
+          uri: http://localhost:18081
+          predicates:
+            - Path=/api/v1/orders/**
